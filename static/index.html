@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>任务雷达 · 接单任务筛选</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --line: #e3e6ea;
+    --text: #22272e; --sub: #6b7280;
+    --blue: #2563eb; --green: #16a34a; --yellow: #d97706; --red: #dc2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: var(--bg); color: var(--text); font-size: 14px; padding-bottom: 60px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  h1 { font-size: 20px; }
+  h1 .logo { color: var(--blue); }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+  .stat b { font-size: 16px; margin-left: 4px; }
+  .toolbar { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .t-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .cluster { display: inline-flex; align-items: center; gap: 6px; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+  .cluster label { font-size: 12px; color: var(--sub); white-space: nowrap; }
+  .tip { font-size: 12px; color: #64748b; white-space: nowrap; }
+  .spacer { margin-left: auto; }
+  select, input[type=text], input[type=number], textarea, button {
+    font-family: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: #fff; color: var(--text);
+  }
+  button { cursor: pointer; }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  button.primary:disabled { opacity: .5; cursor: not-allowed; }
+  button.ghost { background: #fff; }
+  .fetching-tip { color: var(--blue); font-size: 13px; display: none; }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .filters input[type=text] { width: 260px; }
+  label.chk { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--sub); cursor: pointer; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .task { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0,1fr) 176px; gap: 14px; align-items: start; }
+  .task.risk1 { border-left: 4px solid var(--yellow); }
+  .task.risk2 { border-left: 4px solid var(--red); background: #fff7f7; }
+  .task.ignored { opacity: .55; }
+  .main-col { flex: 1; min-width: 0; }
+  .title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .title { font-weight: 600; font-size: 15px; }
+  .badge { font-size: 11px; border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+  .badge.cat { background: #eef2ff; color: #4338ca; }
+  .badge.skill { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+  .badge.risk1 { background: #fef3c7; color: #92400e; }
+  .badge.risk2 { background: #fee2e2; color: #991b1b; }
+  .badge.dup { background: #f3f4f6; color: #6b7280; }
+  .badge.dead { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 600; }
+  .badge.win { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 600; }
+  .badge.warn2 { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 600; }
+  .badge.none2 { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
+  .flame { margin-left: 4px; font-size: 12px; }
+  .desc { color: var(--sub); font-size: 13px; margin-top: 4px; line-height: 1.5; }
+  .meta { color: var(--sub); font-size: 12px; margin-top: 6px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .meta .budget { color: var(--green); font-weight: 600; }
+  .risk-reason { color: var(--red); font-size: 12px; margin-top: 4px; }
+  .side-col { display: flex; flex-direction: column; gap: 8px; }
+  .side-col select { width: 100%; }
+  .side-col .bidmeter { margin-top: 0; }
+  .note-row { display: flex; gap: 4px; align-items: center; }
+  .note-row .note { flex: 1; min-width: 0; font-size: 12px; }
+  .icon-del { background: none; border: none; cursor: pointer; font-size: 14px; opacity: .45; padding: 2px; }
+  .icon-del:hover { opacity: 1; }
+  .del-bar { display: flex; gap: 8px; align-items: center; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; color: #991b1b; }
+  .del-chk { width: 16px; height: 16px; cursor: pointer; flex-shrink: 0; }
+  .empty { text-align: center; color: var(--sub); padding: 60px 0; }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 50; }
+  .modal { background: #fff; border-radius: 12px; max-width: 720px; margin: 8vh auto; padding: 20px; }
+  .modal h2 { font-size: 16px; margin-bottom: 10px; }
+  .modal textarea { width: 100%; height: 240px; resize: vertical; font-size: 12px; }
+  .modal .row { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
+  .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; z-index: 99; display: none; max-width: 80vw; }
+  .hint { color: var(--sub); font-size: 12px; margin-top: 8px; line-height: 1.6; }
+  /* 详情抽屉 */
+  .drawer-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 60; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(680px, 92vw); background: #fff; z-index: 61; box-shadow: -4px 0 24px rgba(0,0,0,.15); display: none; flex-direction: column; }
+  .drawer-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  .drawer-head h2 { font-size: 16px; flex: 1; min-width: 0; word-break: break-all; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; gap: 18px; }
+  .drawer-main { flex: 1.4; min-width: 0; }
+  .drawer-side { flex: 1; min-width: 200px; border-left: 1px solid var(--line); padding-left: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .drawer .sec-title { font-size: 12px; color: var(--sub); margin: 10px 0 6px; }
+  .drawer .full-desc { font-size: 13px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
+  .drawer textarea { width: 100%; height: 110px; resize: vertical; font-size: 13px; }
+  .kv { font-size: 12px; color: var(--sub); line-height: 1.9; word-break: break-all; }
+  .kv b { color: var(--text); font-weight: 600; }
+  /* 倒计时进度条 */
+  .cd-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .cd-label { font-size: 12px; color: var(--sub); margin-bottom: 8px; }
+  .cd-bar { height: 10px; background: #eef0f3; border-radius: 5px; overflow: hidden; }
+  .cd-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #34d399, #fbbf24); border-radius: 5px; transition: width .5s; }
+  .cd-fill.expired { background: #dc2626; }
+  .cd-fill.none { background: #d1d5db; }
+  .cd-text { font-size: 13px; margin-top: 8px; font-weight: 600; }
+  .cd-text.expired { color: #dc2626; }
+  .cd-text.none { color: var(--sub); font-weight: 400; }
+  .task { cursor: pointer; }
+  /* 投标渐变计：绿(机会)→黄(竞争)→红(红海)，黑标=当前位置 */
+  .verdict { border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; font-size: 12px; line-height: 1.5; }
+  .verdict b { font-size: 13px; display: block; margin-bottom: 2px; }
+  .verdict.ok { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+  .verdict.warn { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+  .verdict.dead { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .bidmeter { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .bidtrack { position: relative; flex: 1; height: 8px; border-radius: 4px;
+    background: linear-gradient(90deg, #34d399 0%, #a3e635 25%, #fbbf24 55%, #f87171 80%, #dc2626 100%); }
+  .bidmark { position: absolute; top: -3px; width: 3px; height: 14px; background: #111827; border-radius: 2px; }
+  .bidnum { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .bidnum.low { color: #059669; }
+  .bidnum.mid { color: #b45309; }
+  .bidnum.hot { color: #dc2626; }
+  .bidnum.none { color: var(--sub); font-weight: 400; }
+  /* 底部固定翻页栏：滚动时钉在视口底部不动 */
+  .pager { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: #fff;
+    border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(0,0,0,.08);
+    padding: 8px 16px; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .pager button { min-width: 64px; }
+  .pager .top-btn { margin-left: auto; background: var(--blue); border-color: var(--blue); color: #fff; }
+  /* 危险色语义：描边红=进入删除模式，实心红=执行删除（Ant/Bootstrap/GitHub 惯例） */
+  .btn-danger-o { background: #fff; border: 1px solid #e5484d; color: #d13438; }
+  .btn-danger-o:hover { background: #fdebec; }
+  .btn-danger-s { background: #d13438; border: 1px solid #d13438; color: #fff; }
+  .btn-danger-s:hover { background: #b02a30; }
+  /* 卡片式页签（Ant Design 容器顶部范式）：文件夹标签状，选中白块与面板融合 */
+  .tabs { display: flex; gap: 4px; position: relative; z-index: 1; }
+  .tab { padding: 9px 20px; border: 1px solid transparent; border-bottom: none; border-radius: 9px 9px 0 0; background: #e9edf2; color: #57606a; font-size: 14px; cursor: pointer; position: relative; top: 1px; }
+  .tab:hover { background: #e2e7ee; color: #24292f; }
+  .tab.active { background: var(--card); border-color: var(--line); color: #1a63d6; font-weight: 600; }
+  .tab b { display: inline-block; margin-left: 6px; padding: 0 7px; font-size: 11.5px; font-weight: 600; color: #57606a; background: rgba(255, 255, 255, .75); border-radius: 9px; }
+  .tab.active b { color: #1a63d6; background: #e3edfb; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 0 10px 10px 10px; padding: 14px; }
+  .panel .toolbar { background: transparent; border: none; padding: 0; margin-bottom: 10px; }
+  .panel .filters { margin-bottom: 10px; }
+  .task.archived { opacity: .78; }
+  .task.archived:hover { opacity: 1; }
+  .btn-restore { background: #fff; border: 1px solid #34a853; color: #1e7e34; border-radius: 6px; cursor: pointer; font-size: 12.5px; padding: 4px 10px; width: 100%; }
+  .btn-restore:hover { background: #eaf7ee; }
+  .pager .pg-info { font-weight: 600; min-width: 90px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="logo">◉</span> 任务雷达</h1>
+    <div class="stats">
+      <div class="stat">库内任务<b id="st-total">0</b></div>
+      <div class="stat">待处理<b id="st-new">0</b></div>
+      <div class="stat">有意向<b id="st-int">0</b></div>
+      <div class="stat">高危预警<b id="st-risk">0</b></div>
+    </div>
+    <div id="st-platforms" style="font-size:12px;color:var(--sub);margin-top:6px"></div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-list" onclick="switchView('list')">任务列表 <b id="tab-list-n">0</b></button>
+    <button class="tab" id="tab-trash" onclick="switchView('trash')">回收站 <b id="tab-trash-n">0</b></button>
+  </div>
+
+  <div class="panel">
+  <div class="toolbar">
+    <div class="t-row">
+      <button class="primary" id="btn-fetch" onclick="doFetch()">⟳ 抓取新任务</button>
+      <button class="ghost" id="btn-detail" onclick="fetchAllDetails()" title="一键补全所有一品威客详情；没描述的也盖章已抓取，不重复打平台">📥 抓详情</button>
+      <span id="detail-tip" class="tip"></span>
+      <span class="fetching-tip" id="fetch-tip">⏳ 抓取进行中，完成后自动刷新…</span>
+      <button class="btn-danger-o" id="btn-delmode" onclick="toggleDelMode()" style="margin-left:auto" title="进入删除模式：卡片上出勾选框，勾完批量删">🗑 删除</button>
+    </div>
+    <div class="t-row">
+      <span class="cluster">
+        <label>平台</label>
+        <select id="f-platform"><option value="zbj" selected>八戒兼职微任务</option><option value="epwk">一品威客</option></select>
+        <label>页数</label>
+        <select id="f-pages"><option>2</option><option selected>3</option><option>5</option><option>10</option></select>
+        <label>排序</label>
+        <select id="f-sort"><option>推荐</option><option selected>最新</option><option>最热</option></select>
+        <label>类目</label>
+        <select id="f-cat">
+          <option>全部</option><option>设计</option><option>策划</option><option>写作</option>
+          <option>翻译</option><option>视频</option><option>其他</option>
+        </select>
+      </span>
+      <span class="cluster">
+        <label>定时</label>
+        <select id="auto-fetch" onchange="setSchedule(this.value)" title="定时自动抓取：服务端跑，页面关着也照抓">
+          <option value="0">关</option>
+          <option value="5">每5分钟</option>
+          <option value="15">每15分钟</option>
+          <option value="30">每30分钟</option>
+          <option value="60">每60分钟</option>
+        </select>
+        <span id="auto-tip" class="tip"></span>
+      </span>
+    </div>
+  </div>
+
+  <div class="del-bar" id="del-bar" style="display:none">
+    <label class="chk"><input type="checkbox" id="del-all" onchange="delSelectAll(this.checked)"> 选中当前筛选全部（<b id="del-all-n">0</b> 条）</label>
+    <span id="del-count">已选 0 条</span>
+    <button class="btn-danger-s" onclick="delSelected()">🗑 删除选中</button>
+    <button class="ghost" onclick="toggleDelMode()">退出删除模式</button>
+  </div>
+
+  <div class="filters">
+    <input type="text" id="q" placeholder="搜标题/描述/标签…" oninput="render()">
+    <select id="flt-status" onchange="render()">
+      <option value="">全部状态</option><option value="new">待处理</option>
+      <option value="interested">有意向</option><option value="applied">已投标</option><option value="ignored">已忽略</option>
+    </select>
+    <select id="flt-risk" onchange="render()">
+      <option value="">全部风险</option><option value="0">正常</option>
+      <option value="1">警惕</option><option value="2">高危</option>
+    </select>
+    <select id="flt-platform" onchange="render()">
+      <option value="">全部平台</option><option value="八戒兼职微任务">八戒兼职微任务</option>
+      <option value="一品威客">一品威客</option>
+    </select>
+    <select id="flt-verdict" onchange="render()" title="按机会判决筛">
+      <option value="">全部判决</option>
+      <option value="open">✅ 机会窗口（投标中）</option>
+      <option value="closed">⚠ 已截标（选标中）</option>
+      <option value="dead">❌ 没戏（工作中/待验收/已删除）</option>
+      <option value="expired">⏰ 已过期</option>
+      <option value="none">⬜ 状态未提供</option>
+    </select>
+    <select id="flt-budget" onchange="render()">
+      <option value="">预算不限</option><option value="500">500元以上</option>
+      <option value="1000">1000元以上</option><option value="3000">3000元以上</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="flt-skill" onchange="render()"> 只看技能匹配</label>
+    <label class="chk"><input type="checkbox" id="flt-open" onchange="render()"> 只看投标中</label>
+    <label class="chk"><input type="checkbox" id="flt-hide-ignored" checked> 隐藏已忽略</label>
+    <select id="flt-sort" onchange="render()" title="按任务记录时间（抓取入库时间）排；平台不暴露原始发布时间">
+      <option value="new" selected>时间 新→旧</option>
+      <option value="old">时间 旧→新</option>
+      <option value="smart">智能排序</option>
+    </select>
+    <button class="ghost" onclick="resetFilters()" title="清空全部筛选条件">⟲ 重置</button>
+    <span style="margin-left:auto;color:var(--sub);font-size:12px" id="count-tip"></span>
+  </div>
+
+  <div class="list" id="list"></div>
+  </div>
+
+  <div class="pager">
+    <span>共 <b id="pg-total">0</b> 条</span>
+    <span>每页</span>
+    <select id="pg-size" onchange="page = 1; render()"><option>10</option><option>20</option><option selected>50</option><option>100</option><option>200</option><option>500</option></select>
+    <button class="ghost" id="pg-prev" onclick="pgMove(-1)">‹ 上一页</button>
+    <span class="pg-info" id="pg-info">第 1 / 1 页</span>
+    <button class="ghost" id="pg-next" onclick="pgMove(1)">下一页 ›</button>
+    <button class="ghost top-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="回到页面顶部">⬆ 顶部</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="drawer-bg" id="drawer-bg" onclick="closeDetail()"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h2 id="d-title">任务详情</h2>
+    <button class="ghost" onclick="closeDetail()">✕ 关闭</button>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-main">
+      <div id="d-badges" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
+      <div class="sec-title">任务描述（完整）</div>
+      <div class="full-desc" id="d-desc"></div>
+      <div class="sec-title">我的做法 / 备注</div>
+      <textarea id="d-note" placeholder="打算怎么接、报价多少、注意事项…（失焦自动保存）"></textarea>
+    </div>
+    <div class="drawer-side">
+      <div id="d-verdict"></div>
+      <div class="cd-box">
+        <div class="cd-label">⏳ 截止倒计时（实时）</div>
+        <div class="cd-bar"><div class="cd-fill" id="cd-fill"></div></div>
+        <div class="cd-text" id="cd-text">—</div>
+      </div>
+      <div id="d-bid"></div>
+      <div>
+        <div class="sec-title">状态</div>
+        <select id="d-status" style="width:100%">
+          <option value="new">待处理</option>
+          <option value="interested">有意向</option>
+          <option value="applied">已投标</option>
+          <option value="ignored">已忽略</option>
+        </select>
+      </div>
+      <div class="kv" id="d-kv"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let TASKS = [];
+let fetching = false;
+
+function toast(msg, ms=3500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ms);
+}
+
+async function api(path, body) {
+  // GET 加时间戳防浏览器缓存旧响应；POST 原样
+  const url = body ? path : path + (path.includes('?') ? '&' : '?') + '_=' + Date.now();
+  const opt = body ? {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)} : {};
+  const r = await fetch(url, opt);
+  return r.json();
+}
+
+function esc(s) { return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* 投标渐变计：绿=机会窗口 / 黄=竞争 / 红=红海；黑标为对数刻度位置 */
+function bidZone(n) { return (n === null || n === undefined) ? 'none' : (n <= 2 ? 'low' : (n <= 20 ? 'mid' : 'hot')); }
+function bidMeterHtml(t) {
+  const n = t.bid_count;
+  if (n === null || n === undefined) {
+    return '<div class="bidmeter"><div class="bidtrack" style="background:#e5e7eb"></div><span class="bidnum none">投标人数未提供</span></div>';
+  }
+  const pos = Math.max(0, Math.min(100, Math.log10(n + 1) / Math.log10(201) * 100));
+  const zone = bidZone(n);
+  let delta = '';
+  if (t.prev_bid_count !== null && t.prev_bid_count !== undefined && t.prev_bid_count !== n) {
+    delta = n > t.prev_bid_count ? ` <b style="color:#059669">+${n - t.prev_bid_count}</b>` : ` <b style="color:#dc2626">${n - t.prev_bid_count}</b>`;
+  }
+  const label = n === 0 ? '0人投标 · 机会窗口' : `${n}人投标`;
+  return `<div class="bidmeter" title="投标人数（上次抓取时点）"><div class="bidtrack"><div class="bidmark" style="left:${pos.toFixed(1)}%"></div></div><span class="bidnum ${zone}">${label}${delta}</span></div>`;
+}
+
+async function refresh() {
+  let d;
+  try { d = await api('/api/tasks'); } catch (e) { return; }  // 网络/服务异常：保留旧列表，不清空
+  if (!d || !Array.isArray(d.tasks)) return;                 // 畸形响应：同样保留旧列表
+  TASKS = d.tasks;
+  window.PLATFORM_COUNTS = d.platform_counts || {};
+  window.DETAIL_STATS = d.detail_stats || {};
+  updateDetailTip();
+  setFetching(!!d.fetching);
+  if (d.fetching) pollWhileFetching();  // 定时抓也能被监听到完成，自动刷新
+  render();
+}
+
+function setFetching(v) {
+  fetching = v;
+  document.getElementById('btn-fetch').disabled = v;
+  document.getElementById('fetch-tip').style.display = v ? 'inline' : 'none';
+}
+
+function doFetch() {
+  const pages = +document.getElementById('f-pages').value;
+  const sort = document.getElementById('f-sort').value;
+  const cat = document.getElementById('f-cat').value;
+  const platform = document.getElementById('f-platform').value;
+  api('/api/fetch', {pages, sort, category: cat, platform}).then(r => {
+    toast(r.msg);
+    if (r.ok) { setFetching(true); pollWhileFetching(); }
+  });
+}
+
+let pollHandle = null;
+function pollWhileFetching() {
+  if (pollHandle) return;
+  pollHandle = setInterval(async () => {
+    const s = await api('/api/state');
+    if (!s.fetching) {
+      clearInterval(pollHandle);
+      pollHandle = null;
+      setFetching(false);
+      refresh();
+      toast('抓取完成，列表已更新');
+    }
+  }, 2500);
+}
+
+let page = 1;
+let lastFilterSig = '';
+let view = 'list';
+function switchView(v) {
+  view = v;
+  document.getElementById('tab-list').classList.toggle('active', v === 'list');
+  document.getElementById('tab-trash').classList.toggle('active', v === 'trash');
+  render();
+}
+function pgMove(d) { page += d; render(); }
+function resetFilters() {
+  document.getElementById('q').value = '';
+  document.getElementById('flt-status').value = '';
+  document.getElementById('flt-risk').value = '';
+  document.getElementById('flt-platform').value = '';
+  document.getElementById('flt-verdict').value = '';
+  document.getElementById('flt-budget').value = '';
+  document.getElementById('flt-skill').checked = false;
+  document.getElementById('flt-open').checked = false;
+  document.getElementById('flt-hide-ignored').checked = true;
+  document.getElementById('flt-sort').value = 'new';
+  page = 1;
+  render();
+}
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const fs = document.getElementById('flt-status').value;
+  const fr = document.getElementById('flt-risk').value;
+  const fb = document.getElementById('flt-budget').value;
+  const fskill = document.getElementById('flt-skill').checked;
+  const fltOpen = document.getElementById('flt-open').checked;
+  const fltPlat = document.getElementById('flt-platform').value;
+  const fltV = document.getElementById('flt-verdict').value;
+  const hideIgnored = document.getElementById('flt-hide-ignored').checked;
+  const fsort = document.getElementById('flt-sort').value;
+
+  // 页签分流：回收站=归档单（手动删除+没戏自动），列表=在库单；抓取去重对全库生效
+  const trashN = TASKS.filter(t => t.archived).length;
+  document.getElementById('tab-list-n').textContent = TASKS.length - trashN;
+  document.getElementById('tab-trash-n').textContent = trashN;
+  const db = document.getElementById('btn-delmode');
+  if (db) db.style.display = (view === 'trash' || delMode) ? 'none' : '';
+  let list = (view === 'trash' ? TASKS.filter(t => t.archived) : TASKS.filter(t => !t.archived)).filter(t => {
+    if (hideIgnored && t.status === 'ignored') return false;
+    if (fltPlat && t.source !== fltPlat) return false;
+    if (fltV && verdictKey(t) !== fltV) return false;
+    if (fltOpen && t.status_label && t.status_label !== '投标中') return false;
+    if (fs && t.status !== fs) return false;
+    if (fr !== '' && String(t.risk_level) !== fr) return false;
+    if (fb && !(t.budget_min !== null && t.budget_min >= +fb)) return false;
+    if (fskill && (!t.skill_match || !t.skill_match.length)) return false;
+    if (q) {
+      const hay = (t.title + ' ' + t.desc + ' ' + (t.tags||[]).join(' ')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  // 排序：时间新/旧 或 智能序（过期沉底 → 技能匹配 → 预算高 → 新）
+  if (fsort === 'smart') {
+    list.sort((a,b) => {
+      const da = (a.expired || a.closed_suspect) ? 1 : 0;
+      const db = (b.expired || b.closed_suspect) ? 1 : 0;
+      if (da !== db) return da - db;
+      if (a.skill_match?.length && !b.skill_match?.length) return -1;
+      if (!a.skill_match?.length && b.skill_match?.length) return 1;
+      const ba = a.budget_min ?? -1, bb = b.budget_min ?? -1;
+      if (bb !== ba) return bb - ba;
+      return (b.fetched_at||'').localeCompare(a.fetched_at||'');
+    });
+  } else {
+    const sgn = fsort === 'old' ? 1 : -1;
+    list.sort((a,b) => sgn * ((a.fetched_at||'').localeCompare(b.fetched_at||''))
+      || sgn * ((a.id||'').localeCompare(b.id||'')));
+  }
+
+  document.getElementById('count-tip').textContent = `显示 ${list.length} / ${TASKS.length} 条`;
+  curList = list;  // 批量选择用：筛选后全集（跨页）
+  const _dn = document.getElementById('del-all-n');
+  if (_dn) _dn.textContent = list.length;
+  const _da = document.getElementById('del-all');
+  if (_da) _da.checked = list.length > 0 && delSel.size >= list.length;
+  // 分页：筛选变了回第1页；页码夹在合法范围；只渲染当前页
+  const size = +document.getElementById('pg-size').value;
+  const totalPages = Math.max(1, Math.ceil(list.length / size));
+  const sig = [q, fs, fr, fb, fskill, fltOpen, fltPlat, fltV, hideIgnored, fsort].join('|');
+  if (sig !== lastFilterSig) { lastFilterSig = sig; page = 1; }
+  page = Math.min(Math.max(1, page), totalPages);
+  const pageItems = list.slice((page - 1) * size, page * size);
+  document.getElementById('pg-total').textContent = list.length;
+  document.getElementById('pg-info').textContent = `第 ${page} / ${totalPages} 页`;
+  document.getElementById('pg-prev').disabled = page <= 1;
+  document.getElementById('pg-next').disabled = page >= totalPages;
+  const st = {total: TASKS.length, new: 0, int: 0, risk: 0};
+  TASKS.forEach(t => { if (t.status==='new') st.new++; if (t.status==='interested'||t.status==='applied') st.int++; if (t.risk_level===2) st.risk++; });
+  document.getElementById('st-total').textContent = st.total;
+  document.getElementById('st-new').textContent = st.new;
+  document.getElementById('st-int').textContent = st.int;
+  document.getElementById('st-risk').textContent = st.risk;
+  const pc = window.PLATFORM_COUNTS || {};
+  document.getElementById('st-platforms').textContent =
+    Object.entries(pc).map(([k, v]) => `${k} ${v} 条`).join(' · ') || '';
+
+  const el = document.getElementById('list');
+  let html;
+  if (!list.length) {
+    html = '<div class="empty">暂无任务。点上方「抓取新任务」开始。</div>';
+  } else {
+    html = pageItems.map(t => {
+    const riskBadge = t.risk_level===2 ? '<span class="badge risk2">⚠ 高危</span>' : t.risk_level===1 ? '<span class="badge risk1">△ 警惕</span>' : '';
+    const closedBadge = t.closed_suspect ? '<span class="badge dup">疑似已关闭</span>' : '';
+    const vagueBadge = t.vague ? '<span class="badge risk1">需求过简</span>' : '';
+    const archBadge = t.archived ? (t.archive_reason === 'deleted'
+      ? '<span class="badge none2" title="手动删除，移入回收站">♻ 已删除</span>'
+      : '<span class="badge warn2" title="判决没戏，自动移入回收站">♻ 没戏归档</span>') : '';
+    const skillBadges = (t.skill_match||[]).slice(0,4).map(w => `<span class="badge skill">✓ ${esc(w)}</span>`).join('');
+    const catBadge = t.category ? `<span class="badge cat">${esc(t.category)}</span>` : '';
+    const VERDICT_BADGE = {
+      open: ['win', '✅ 机会窗口', '投标通道开着，可参与'],
+      closed: ['warn2', '⚠ 已截标', '投标已关闭，等雇主选标'],
+      dead: ['dead', '❌ 没戏', '已选定开工/待验收/详情404已删除，投标通道关闭'],
+      expired: ['warn2', '⏰ 已过期', '投标截止日已过（平台也标过期），基本无效，别浪费时间'],
+      none: ['none2', '⬜ 状态未知', '平台没返回任务状态，自行核对'],
+    };
+    const vb = VERDICT_BADGE[verdictKey(t)] || VERDICT_BADGE.none;
+    const statusBadge = `<span class="badge ${vb[0]}" title="平台状态：${esc(t.status_label || '未提供')}；${vb[2]}">${vb[1]}</span>`;
+    const tags = (t.tags||[]).filter(x => x !== t.category).slice(0,3).map(x => `<span style="color:var(--sub);font-size:12px">${esc(x)}</span>`).join(' · ');
+    return `<div class="task risk${t.risk_level} ${t.status==='ignored'?'ignored':''}" data-id="${t.id}">
+      <div class="main-col">
+        <div class="title-row">
+          ${delMode ? `<input type="checkbox" class="del-chk" ${delSel.has(t.id) ? 'checked' : ''} onclick="event.stopPropagation();toggleDel('${t.id}')" title="勾选以批量删除">` : ''}
+          <span class="title">${esc(t.title)}</span>${t.is_new ? '<span class="flame" title="最近一轮抓取新抓到的">🔥</span>' : ''}${catBadge}${statusBadge}${riskBadge}${closedBadge}${vagueBadge}${archBadge}${skillBadges}
+        </div>
+        ${t.desc ? `<div class="desc">${esc(t.desc.slice(0,160))}${t.desc.length>160?'…':''}</div>` : ''}
+        <div class="meta">
+          <span class="budget">${esc(t.budget_text || '预算面议')}</span>
+          ${t.deadline ? `<span>截止 ${esc(t.deadline)}</span>` : ''}
+          ${t.remain_text ? `<span>剩 ${esc(t.remain_text)}</span>` : ''}
+          <span>${tags}</span>
+          <span>${esc(t.source)}</span>
+          <span>${esc(t.fetched_at)}</span>
+        </div>
+        ${t.risk_reasons.length ? `<div class="risk-reason">⚠ ${esc(t.risk_reasons.join('；'))}</div>` : ''}
+      </div>
+      ${t.archived ? `<div class="side-col">
+        <button class="btn-restore" onclick="event.stopPropagation();restoreTask('${t.id}')" title="误收误删？点一下捞回任务列表">↩ 恢复到列表</button>
+      </div>` : `<div class="side-col">
+        <select onchange="setStatus('${t.id}', this.value)">
+          <option value="new" ${t.status==='new'?'selected':''}>待处理</option>
+          <option value="interested" ${t.status==='interested'?'selected':''}>有意向</option>
+          <option value="applied" ${t.status==='applied'?'selected':''}>已投标</option>
+          <option value="ignored" ${t.status==='ignored'?'selected':''}>已忽略</option>
+        </select>
+        ${bidMeterHtml(t)}
+        <div class="note-row">
+          <input class="note" type="text" placeholder="备注…" value="${esc(t.note)}" onchange="setNote('${t.id}', this.value)">
+          <button class="icon-del" onclick="delTask('${t.id}')" title="删除这条">🗑</button>
+        </div>
+      </div>`}
+    </div>`;
+    }).join('');
+  }
+  // 数据没变就不重建 DOM（避免定时刷新顶掉点击/焦点）
+  if (html !== render._lastHtml) {
+    render._lastHtml = html;
+    el.innerHTML = html;
+  }
+}
+
+function setStatus(id, status) { api('/api/update', {id, status}).then(refresh); }
+function loadSchedule() {
+  api('/api/schedule').then(s => {
+    document.getElementById('auto-fetch').value = String(s.minutes || 0);
+    document.getElementById('auto-tip').textContent =
+      s.minutes > 0 ? `下一轮 ${s.next_at}` : '';
+  }).catch(() => {});
+}
+function setSchedule(v) {
+  api('/api/schedule', {minutes: +v}).then(r => { toast(r.msg); loadSchedule(); });
+}
+function updateDetailTip() {
+  const s = window.DETAIL_STATS || {};
+  const p = window.DETAIL_PROG || {};
+  const el = document.getElementById('detail-tip');
+  if (!el) return;
+  if (p.running) {
+    el.textContent = `补详情中 ${p.done || 0}/${p.total || 0} · 已抓 ${s.checked || 0} / 未抓 ${s.unchecked || 0}`;
+  } else {
+    el.textContent = `详情: 已抓 ${s.checked || 0} / 未抓 ${s.unchecked || 0}`;
+  }
+}
+let detailPoll = null;
+function fetchAllDetails() {
+  api('/api/fetch-details', {}).then(r => {
+    toast(r.msg);
+    if (r.ok) {
+      detailPoll = setInterval(async () => {
+        const s = await api('/api/state');
+        window.DETAIL_PROG = {running: s.detail_running, done: s.detail_done, total: s.detail_total};
+        updateDetailTip();
+        refresh();
+        if (!s.detail_running) {
+          clearInterval(detailPoll); detailPoll = null;
+          window.DETAIL_PROG = {running: false};
+          updateDetailTip();
+          toast('补详情完成');
+        }
+      }, 2500);
+    }
+  });
+}
+function setNote(id, note) { api('/api/update', {id, note}).then(() => {}); }
+function delTask(id) {
+  if (!confirm('确定删除这条任务？')) return;
+  api('/api/delete', {id}).then(refresh);
+}
+function restoreTask(id) {
+  api('/api/restore', {id}).then(r => { toast(r.msg || ''); refresh(); });
+}
+let delMode = false;
+let curList = [];
+let delSel = new Set();
+function toggleDelMode() {
+  delMode = !delMode;
+  if (!delMode) delSel.clear();
+  document.getElementById('del-bar').style.display = delMode ? 'flex' : 'none';
+  const btn = document.getElementById('btn-delmode');
+  if (btn) btn.style.display = delMode ? 'none' : '';
+  render();
+}
+function toggleDel(id) {
+  if (delSel.has(id)) delSel.delete(id); else delSel.add(id);
+  const el = document.getElementById('del-count');
+  if (el) el.textContent = `已选 ${delSel.size} 条`;
+}
+function delSelectAll(on) {
+  delSel = on ? new Set(curList.map(t => t.id)) : new Set();
+  const el = document.getElementById('del-count');
+  if (el) el.textContent = `已选 ${delSel.size} 条`;
+  render();
+}
+function delSelected() {
+  if (!delSel.size) { toast('先勾选要删的任务'); return; }
+  if (!confirm(`确定永久删除勾选的 ${delSel.size} 条任务？`)) return;
+  api('/api/delete', {ids: [...delSel]}).then(r => {
+    toast(r.msg || '');
+    delSel.clear();
+    const el = document.getElementById('del-count');
+    if (el) el.textContent = '已选 0 条';
+    refresh();
+  });
+}
+
+/* ===== 详情抽屉 + 实时倒计时 ===== */
+let detailId = null;
+let cdTimer = null;
+
+function fmtDur(ms) {
+  if (ms < 0) ms = -ms;
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  if (d > 0) return `${d}天${h}小时${m}分`;
+  if (h > 0) return `${h}小时${m}分`;
+  return `${m}分${s % 60}秒`;
+}
+
+function verdictKey(t) {
+  if (t.dead404) return 'dead';
+  if (t.expired) return 'expired';  // 截止日过了优先于列表状态（平台详情也标过期）
+  const s = t.status_label;
+  if (s === '投标中') return 'open';
+  if (s === '选标中') return 'closed';
+  if (s === '工作中' || s === '待验收' || s === '已关闭') return 'dead';
+  return 'none';
+}
+function openDetail(id) {
+  const t = TASKS.find(x => x.id === id);
+  if (!t) return;
+  detailId = id;
+  document.getElementById('d-title').textContent = t.title;
+  document.getElementById('d-desc').textContent = t.desc || '（无描述）';
+  document.getElementById('d-note').value = t.note || '';
+  document.getElementById('d-status').value = t.status;
+  const badges = [];
+  if (t.category) badges.push(`<span class="badge cat">${esc(t.category)}</span>`);
+  if (t.risk_level === 2) badges.push('<span class="badge risk2">⚠ 高危</span>');
+  else if (t.risk_level === 1) badges.push('<span class="badge risk1">△ 警惕</span>');
+  if (t.expired) badges.push('<span class="badge risk2">⏰ 已过期</span>');
+  if (t.closed_suspect) badges.push('<span class="badge dup">疑似已关闭</span>');
+  if (t.vague) badges.push('<span class="badge risk1">需求过简</span>');
+  (t.skill_match || []).slice(0, 4).forEach(w => badges.push(`<span class="badge skill">✓ ${esc(w)}</span>`));
+  document.getElementById('d-badges').innerHTML = badges.join('');
+  const VERDICT = {
+    '投标中': ['ok', '✅ 机会窗口', '投标通道开着，可以参与；投标人数越少窗口越好'],
+    '选标中': ['warn', '⚠ 已截标', '投标已关闭，等雇主选标出结果；新投标进不去'],
+    '工作中': ['dead', '❌ 没戏', '雇主已选定服务商并开工，投标通道已关闭'],
+    '待验收': ['dead', '❌ 没戏', '成果已交付，等雇主验收付款，与新人无关'],
+  };
+  const vd = t.dead404
+    ? ['dead', '❌ 没戏', '平台详情页 404：任务已被平台删除或关闭，僵尸挂单']
+    : t.expired
+      ? ['warn', '⏰ 已过期', '投标截止日已过（平台详情页也标过期），基本无效，别浪费时间']
+      : VERDICT[t.status_label];
+  document.getElementById('d-verdict').innerHTML = vd
+    ? `<div class="verdict ${vd[0]}"><b>${vd[1]}</b><div>${vd[2]}</div></div>`
+    : '<div class="verdict" style="background:#f8fafc;color:#64748b;border:1px solid #e2e8f0"><b>状态未提供</b><div>平台没返回任务状态，自行上平台页面核对</div></div>';
+  const kv = [];
+  kv.push(`<b>预算：</b>${esc(t.budget_text || '面议')}`);
+  kv.push(`<b>截止日：</b>${t.deadline || '平台未提供'}`);
+  kv.push(`<b>首次入库：</b>${esc(t.fetched_at)}`);
+  kv.push(`<b>来源：</b>${esc(t.source)}`);
+  if (t.platform_id) kv.push(`<b>平台ID：</b>${esc(t.platform_id)}`);
+  if (t.archived_at) kv.push(`<b>♻ 归档：</b>${esc(t.archived_at)}${t.archive_reason === 'deleted' ? '（手动删除）' : '（没戏自动归档）'}`);
+  if (t.tags && t.tags.length) kv.push(`<b>标签：</b>${esc(t.tags.join('、'))}`);
+  if (t.risk_reasons.length) kv.push(`<b>⚠ 原因：</b>${esc(t.risk_reasons.join('；'))}`);
+  document.getElementById('d-kv').innerHTML = kv.map(x => `<div>${x}</div>`).join('');
+  document.getElementById('drawer-bg').style.display = 'block';
+  document.getElementById('drawer').style.display = 'flex';
+  let bidHtml = bidMeterHtml(t);
+  if (t.view_count) bidHtml += `<div class="kv" style="margin-top:6px"><b>浏览量：</b>${t.view_count} 人</div>`;
+  if (t.url) {
+    bidHtml += `<div class="kv" style="margin-top:6px"><b>链接：</b><a href="${esc(t.url)}" target="_blank" style="color:#2563eb">去平台打开任务页 ↗</a></div>`;
+  } else if (t.source === '八戒兼职微任务') {
+    bidHtml += `<div class="kv" style="margin-top:6px"><b>平台链接：</b>无独立详情页（卡片点击是弹窗参与）。去 <a href="https://jianzhi.zbj.com/parttime/hall" target="_blank" style="color:#2563eb">八戒任务大厅</a> 找它：
+      <button class="ghost" style="margin-left:6px" data-t="${esc(t.title)}" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>toast('标题已复制，去大厅粘贴搜索'))">复制标题</button></div>`;
+  } else {
+    bidHtml += `<div class="kv" style="margin-top:6px"><b>链接：</b>平台未提供</div>`;
+  }
+  document.getElementById('d-bid').innerHTML = bidHtml;
+  tickCountdown();
+  clearInterval(cdTimer);
+  cdTimer = setInterval(tickCountdown, 1000);
+}
+
+function tickCountdown() {
+  const t = TASKS.find(x => x.id === detailId);
+  if (!t) return;
+  const fill = document.getElementById('cd-fill');
+  const text = document.getElementById('cd-text');
+  fill.className = 'cd-fill'; text.className = 'cd-text';
+  if (!t.deadline) {
+    fill.classList.add('none'); fill.style.width = '100%';
+    text.classList.add('none'); text.textContent = '平台未提供截止日（列表接口无时间字段）';
+    return;
+  }
+  const end = new Date(t.deadline + 'T23:59:59');
+  const now = new Date();
+  // 时间窗：首次入库 → 截止日
+  let start = new Date((t.fetched_at || '').replace(' ', 'T'));
+  if (isNaN(start) || start >= end) start = new Date(end.getTime() - 7 * 86400000);
+  if (now >= end) {
+    fill.classList.add('expired'); fill.style.width = '100%';
+    text.classList.add('expired'); text.textContent = `已过期 ${fmtDur(now - end)}，谨慎接单`;
+    return;
+  }
+  const total = end - start;
+  const passed = now - start;
+  const pct = Math.max(0, Math.min(100, passed / total * 100));
+  fill.style.width = pct.toFixed(1) + '%';
+  text.textContent = `剩余 ${fmtDur(end - now)}（进度 ${pct.toFixed(0)}%）`;
+}
+
+function closeDetail() {
+  detailId = null;
+  clearInterval(cdTimer);
+  document.getElementById('drawer-bg').style.display = 'none';
+  document.getElementById('drawer').style.display = 'none';
+}
+
+// 卡片点击开详情（点到控件不触发）
+document.getElementById('list').addEventListener('click', e => {
+  if (e.target.closest('select,input,button,textarea')) return;
+  const card = e.target.closest('.task');
+  if (card && card.dataset.id) openDetail(card.dataset.id);
+});
+
+// 抽屉内状态/备注自动保存
+document.getElementById('d-status').addEventListener('change', e => {
+  if (detailId) api('/api/update', {id: detailId, status: e.target.value}).then(() => { refresh(); toast('状态已保存'); });
+});
+document.getElementById('d-note').addEventListener('blur', e => {
+  if (detailId) api('/api/update', {id: detailId, note: e.target.value}).then(() => toast('备注已保存'));
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDetail(); } });
+
+refresh();
+loadSchedule();
+setInterval(() => { if (!fetching) refresh(); }, 30000);
+</script>
+</body>
+</html>
