@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+data/tasks.json
+data/schedule.json
+data/*.bak
+data/*.tmp
